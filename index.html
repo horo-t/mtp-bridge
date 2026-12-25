@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MTP Bridge — Browser-Based USB File Transfer for Android™</title>
+  <meta
+    name="description"
+    content="Zero-dependency vanilla HTML, CSS, and JavaScript dual-pane MTP bridge for transferring photos and videos directly over WebUSB between Android™ devices and your computer."
+  />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Crect x='10' y='5' width='12' height='22' rx='2.5' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M13 14l3-3 3 3M16 11v7M16 23h.01' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="6" y="2" width="12" height="20" rx="2.5"></rect>
+            <path d="M12 18h.01"></path>
+            <path d="M9 10l3-3 3 3"></path>
+            <path d="M12 7v7"></path>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title">MTP Bridge</h1>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div id="device-chips" class="device-chips" aria-live="polite">
+          <div class="status-pill">
+            <span class="status-dot"></span>
+            <span>No devices</span>
+          </div>
+        </div>
+        <button id="btn-connect" class="btn btn-primary" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2v12"></path>
+            <path d="M8 6l4-4 4 4"></path>
+            <circle cx="12" cy="18" r="3"></circle>
+          </svg>
+          <span id="btn-connect-label">Connect Android</span>
+        </button>
+        <button id="btn-theme" class="btn btn-ghost btn-icon" type="button" title="Toggle light / dark theme" aria-label="Toggle theme">
+          <svg id="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <svg id="icon-sun" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+        </button>
+        <button id="btn-guide" class="btn btn-ghost btn-sm" type="button">
+          Guide
+        </button>
+      </div>
+    </header>
+
+    <!-- Environment Warning Banner (dynamically shown) -->
+    <div id="env-banner" class="env-banner hidden" role="status">
+      <div class="env-banner-text">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+          <line x1="12" y1="9" x2="12" y2="13"></line>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+        <span id="env-banner-msg"></span>
+      </div>
+      <button id="btn-env-demo" class="btn btn-sm" type="button">Try Demo Mode</button>
+    </div>
+
+    <!-- Mobile Pane Tabs -->
+    <nav class="mobile-tabs" aria-label="Switch pane">
+      <button id="tab-left" class="mobile-tab active" type="button">Left · Android</button>
+      <button id="tab-right" class="mobile-tab" type="button">Right · Local Folder</button>
+    </nav>
+
+    <!-- Main Symmetric Split Workspace -->
+    <main class="workspace">
+      <!-- Left Pane -->
+      <section id="pane-left" class="pane" data-pane="left" data-drop-label="Drop to copy to Left pane" aria-label="Left pane">
+        <div class="pane-header">
+          <div class="pane-title-group">
+            <span id="left-source-icon" class="pane-source-icon" aria-hidden="true"></span>
+            <select id="left-source-select" class="source-select" aria-label="Left pane source"></select>
+            <select id="left-storage-select" class="storage-select hidden" aria-label="Left storage"></select>
+          </div>
+
+          <div class="pane-header-actions">
+            <div id="left-capacity-wrap" class="capacity-wrap hidden">
+              <div class="capacity-bar" aria-hidden="true">
+                <div id="left-capacity-fill" class="capacity-fill" style="width: 0%"></div>
+              </div>
+              <span id="left-capacity-text">—</span>
+            </div>
+            <button id="btn-left-choose-folder" class="btn btn-ghost btn-sm hidden" type="button">Choose Folder</button>
+            <button id="btn-left-new-folder" class="btn btn-ghost btn-icon-sm" type="button" title="New folder" aria-label="Create new folder in left pane" disabled>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                <line x1="12" y1="11" x2="12" y2="17"></line>
+                <line x1="9" y1="14" x2="15" y2="14"></line>
+              </svg>
+            </button>
+            <button id="btn-left-refresh" class="btn btn-ghost btn-icon-sm" type="button" title="Refresh" aria-label="Refresh left pane" disabled>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="left-toolbar" class="pane-toolbar hidden">
+          <div style="display:flex;align-items:center;gap:4px;min-width:0;flex:1;">
+            <button id="btn-left-up" class="btn btn-ghost btn-icon-sm" type="button" title="Parent folder" aria-label="Go up one folder in left pane" disabled>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+            <div id="left-breadcrumbs" class="breadcrumbs" role="navigation" aria-label="Left folder path"></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button id="btn-left-upload-files" class="btn btn-sm hidden" type="button">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              Upload
+            </button>
+          </div>
+        </div>
+
+        <div id="left-filter-bar" class="filter-bar hidden">
+          <div class="chip-group" role="tablist" aria-label="Left media type filter">
+            <button class="chip active" data-pane="left" data-filter="all" type="button">All</button>
+            <button class="chip" data-pane="left" data-filter="image" type="button">Images</button>
+            <button class="chip" data-pane="left" data-filter="video" type="button">Videos</button>
+            <button class="chip" data-pane="left" data-filter="folder" type="button">Folders</button>
+          </div>
+          <div class="filter-right">
+            <div class="search-wrap">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input id="left-search" class="search-input" type="search" placeholder="Search..." aria-label="Search left pane files" />
+            </div>
+            <select id="left-sort" class="sort-select" aria-label="Sort left pane by">
+              <option value="name">Name</option>
+              <option value="date">Modified</option>
+              <option value="size">Size</option>
+              <option value="type">Type</option>
+            </select>
+            <div class="segmented" role="group" aria-label="Left view mode">
+              <button id="btn-left-view-grid" class="active" type="button" title="Grid view" aria-label="Grid view">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="7" height="7"></rect>
+                  <rect x="14" y="3" width="7" height="7"></rect>
+                  <rect x="3" y="14" width="7" height="7"></rect>
+                  <rect x="14" y="14" width="7" height="7"></rect>
+                </svg>
+              </button>
+              <button id="btn-left-view-list" type="button" title="List view" aria-label="List view">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="8" y1="6" x2="21" y2="6"></line>
+                  <line x1="8" y1="12" x2="21" y2="12"></line>
+                  <line x1="8" y1="18" x2="21" y2="18"></line>
+                  <circle cx="4" cy="6" r="1"></circle>
+                  <circle cx="4" cy="12" r="1"></circle>
+                  <circle cx="4" cy="18" r="1"></circle>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="left-loading" class="loading-bar hidden">
+          <div class="spinner"></div>
+          <span id="left-loading-text" style="flex:1;min-width:0;">Loading...</span>
+          <button id="btn-left-cancel-connect" class="btn btn-sm hidden" type="button">Cancel</button>
+        </div>
+
+        <div id="left-body" class="pane-body" tabindex="0">
+          <div id="left-empty" class="empty-state">
+            <div id="left-empty-android" class="empty-inner">
+              <div class="empty-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="5" y="2" width="14" height="20" rx="2.5"></rect>
+                  <path d="M12 18h.01"></path>
+                </svg>
+              </div>
+              <h3 class="empty-title">Connect your Android device</h3>
+              <p class="empty-desc">
+                Transfers run directly over USB inside your browser. Connect one or multiple Android phones to copy between Android and your computer — or directly between two phones.
+              </p>
+              <ol class="steps-list">
+                <li>
+                  <span class="step-num">1</span>
+                  <span>Connect your Android phone to your computer with a data-capable USB cable and unlock the screen.</span>
+                </li>
+                <li>
+                  <span class="step-num">2</span>
+                  <span>Tap the USB notification on Android and choose <strong>File Transfer (MTP)</strong>.</span>
+                </li>
+                <li>
+                  <span class="step-num">3</span>
+                  <span>Quit Preview, Photos, Image Capture, OpenMTP, or Android File Transfer before connecting.</span>
+                </li>
+              </ol>
+              <div class="empty-actions">
+                <button id="btn-left-connect-empty" class="btn btn-primary" type="button">Connect Android</button>
+                <button id="btn-left-demo-start" class="btn" type="button">Try Without a Device</button>
+                <button id="btn-left-open-mac-alt" class="btn btn-ghost" type="button">Open Local Folder</button>
+              </div>
+            </div>
+
+            <div id="left-empty-mac" class="empty-inner hidden">
+              <div class="empty-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                </svg>
+              </div>
+              <h3 class="empty-title">Open a Local Folder</h3>
+              <p class="empty-desc">
+                Pick a local folder on your computer to browse with thumbnails, filters, preview, and streaming transfers straight to disk.
+              </p>
+              <div class="empty-actions">
+                <button id="btn-left-pick-mac" class="btn btn-primary" type="button">Open Local Folder</button>
+                <button id="btn-left-connect-mac-alt" class="btn" type="button">Connect Android</button>
+                <button id="btn-left-send-files" class="btn" type="button">Send Files</button>
+                <button id="btn-left-send-folder" class="btn" type="button">Send Folder</button>
+              </div>
+              <div class="drop-hint-box">
+                Drag and drop photos or videos from your computer here, or choose a subfolder inside <code>Documents</code>, <code>Desktop</code>, or <code>Downloads</code> (Chrome blocks picking those top-level folders directly).
+              </div>
+            </div>
+          </div>
+
+          <div id="left-files" class="hidden"></div>
+        </div>
+
+        <div id="left-selection-bar" class="selection-bar hidden">
+          <span id="left-selection-text" class="selection-info">0 selected</span>
+          <div class="selection-actions">
+            <button id="btn-left-copy" class="btn btn-primary btn-sm" type="button">Copy to Right →</button>
+            <button id="btn-left-preview" class="btn btn-sm" type="button">Preview</button>
+            <button id="btn-left-rename" class="btn btn-sm" type="button">Rename</button>
+            <button id="btn-left-delete" class="btn btn-sm" style="color:var(--danger)" type="button">Delete</button>
+            <button id="btn-left-clear" class="btn btn-ghost btn-sm" type="button">Clear</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Center Transfer Bridge -->
+      <div class="transfer-bridge" aria-label="Copy actions">
+        <button id="btn-bridge-lr" class="bridge-btn" type="button" title="Copy selected items from Left to Right" aria-label="Copy from Left pane to Right pane" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+            <polyline points="12 5 19 12 12 19"></polyline>
+          </svg>
+        </button>
+        <button id="btn-bridge-swap" class="bridge-btn bridge-btn-swap" type="button" title="Swap Left and Right panes" aria-label="Swap Left and Right panes">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="17 1 21 5 17 9"></polyline>
+            <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+            <polyline points="7 23 3 19 7 15"></polyline>
+            <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+          </svg>
+        </button>
+        <button id="btn-bridge-rl" class="bridge-btn" type="button" title="Copy selected items from Right to Left" aria-label="Copy from Right pane to Left pane" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Right Pane -->
+      <section id="pane-right" class="pane" data-pane="right" data-drop-label="Drop to copy to Right pane" aria-label="Right pane">
+        <div class="pane-header">
+          <div class="pane-title-group">
+            <span id="right-source-icon" class="pane-source-icon" aria-hidden="true"></span>
+            <select id="right-source-select" class="source-select" aria-label="Right pane source"></select>
+            <select id="right-storage-select" class="storage-select hidden" aria-label="Right storage"></select>
+          </div>
+
+          <div class="pane-header-actions">
+            <div id="right-capacity-wrap" class="capacity-wrap hidden">
+              <div class="capacity-bar" aria-hidden="true">
+                <div id="right-capacity-fill" class="capacity-fill" style="width: 0%"></div>
+              </div>
+              <span id="right-capacity-text">—</span>
+            </div>
+            <button id="btn-right-choose-folder" class="btn btn-ghost btn-sm" type="button">Choose Folder</button>
+            <button id="btn-right-new-folder" class="btn btn-ghost btn-icon-sm" type="button" title="New folder" aria-label="Create new folder in right pane" disabled>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                <line x1="12" y1="11" x2="12" y2="17"></line>
+                <line x1="9" y1="14" x2="15" y2="14"></line>
+              </svg>
+            </button>
+            <button id="btn-right-refresh" class="btn btn-ghost btn-icon-sm" type="button" title="Refresh" aria-label="Refresh right pane" disabled>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="right-toolbar" class="pane-toolbar hidden">
+          <div style="display:flex;align-items:center;gap:4px;min-width:0;flex:1;">
+            <button id="btn-right-up" class="btn btn-ghost btn-icon-sm" type="button" title="Parent folder" aria-label="Go up one folder in right pane" disabled>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+            <div id="right-breadcrumbs" class="breadcrumbs" role="navigation" aria-label="Right folder path"></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button id="btn-right-upload-files" class="btn btn-sm hidden" type="button">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              Upload
+            </button>
+          </div>
+        </div>
+
+        <div id="right-filter-bar" class="filter-bar hidden">
+          <div class="chip-group" role="tablist" aria-label="Right media type filter">
+            <button class="chip active" data-pane="right" data-filter="all" type="button">All</button>
+            <button class="chip" data-pane="right" data-filter="image" type="button">Images</button>
+            <button class="chip" data-pane="right" data-filter="video" type="button">Videos</button>
+            <button class="chip" data-pane="right" data-filter="folder" type="button">Folders</button>
+          </div>
+          <div class="filter-right">
+            <div class="search-wrap">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input id="right-search" class="search-input" type="search" placeholder="Search..." aria-label="Search right pane files" />
+            </div>
+            <select id="right-sort" class="sort-select" aria-label="Sort right pane by">
+              <option value="name">Name</option>
+              <option value="date">Modified</option>
+              <option value="size">Size</option>
+              <option value="type">Type</option>
+            </select>
+            <div class="segmented" role="group" aria-label="Right view mode">
+              <button id="btn-right-view-grid" class="active" type="button" title="Grid view" aria-label="Grid view">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="7" height="7"></rect>
+                  <rect x="14" y="3" width="7" height="7"></rect>
+                  <rect x="3" y="14" width="7" height="7"></rect>
+                  <rect x="14" y="14" width="7" height="7"></rect>
+                </svg>
+              </button>
+              <button id="btn-right-view-list" type="button" title="List view" aria-label="List view">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="8" y1="6" x2="21" y2="6"></line>
+                  <line x1="8" y1="12" x2="21" y2="12"></line>
+                  <line x1="8" y1="18" x2="21" y2="18"></line>
+                  <circle cx="4" cy="6" r="1"></circle>
+                  <circle cx="4" cy="12" r="1"></circle>
+                  <circle cx="4" cy="18" r="1"></circle>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="right-loading" class="loading-bar hidden">
+          <div class="spinner"></div>
+          <span id="right-loading-text" style="flex:1;min-width:0;">Loading...</span>
+          <button id="btn-right-cancel-connect" class="btn btn-sm hidden" type="button">Cancel</button>
+        </div>
+
+        <div id="right-body" class="pane-body" tabindex="0">
+          <div id="right-empty" class="empty-state">
+            <div id="right-empty-android" class="empty-inner hidden">
+              <div class="empty-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="5" y="2" width="14" height="20" rx="2.5"></rect>
+                  <path d="M12 18h.01"></path>
+                </svg>
+              </div>
+              <h3 class="empty-title">Connect another Android device</h3>
+              <p class="empty-desc">
+                Connect a second Android phone to stream photos and videos directly between two devices.
+              </p>
+              <div class="empty-actions">
+                <button id="btn-right-connect-empty" class="btn btn-primary" type="button">Connect Android</button>
+                <button id="btn-right-demo-start" class="btn" type="button">Try Demo Mode</button>
+                <button id="btn-right-open-mac-alt" class="btn btn-ghost" type="button">Open Local Folder</button>
+              </div>
+            </div>
+
+            <div id="right-empty-mac" class="empty-inner">
+              <div class="empty-icon">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                </svg>
+              </div>
+              <h3 class="empty-title">Local Folder or Second Android</h3>
+              <p class="empty-desc">
+                Pick a local folder (with the same grid, thumbnails, filters, and preview UI) or connect a second Android phone for direct device-to-device copy.
+              </p>
+              <div class="empty-actions">
+                <button id="btn-right-pick-mac" class="btn btn-primary" type="button">Open Local Folder</button>
+                <button id="btn-right-connect-mac-alt" class="btn" type="button">Connect Android</button>
+                <button id="btn-right-send-files" class="btn" type="button">Send Files</button>
+                <button id="btn-right-send-folder" class="btn" type="button">Send Folder</button>
+              </div>
+              <div class="drop-hint-box">
+                Drag and drop photos or videos from your computer here to copy them to the connected Android device.
+                <div style="margin-top:6px;font-size:11px;color:var(--text-tertiary);">
+                  Note: Chrome blocks selecting <code>Desktop</code>, <code>Documents</code>, or <code>Downloads</code> directly. Choose a subfolder inside one, such as <code>Documents/Phone</code>.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="right-files" class="hidden"></div>
+        </div>
+
+        <div id="right-selection-bar" class="selection-bar hidden">
+          <span id="right-selection-text" class="selection-info">0 selected</span>
+          <div class="selection-actions">
+            <button id="btn-right-copy" class="btn btn-primary btn-sm" type="button">← Copy to Left</button>
+            <button id="btn-right-preview" class="btn btn-sm" type="button">Preview</button>
+            <button id="btn-right-rename" class="btn btn-sm" type="button">Rename</button>
+            <button id="btn-right-delete" class="btn btn-sm" style="color:var(--danger)" type="button">Delete</button>
+            <button id="btn-right-clear" class="btn btn-ghost btn-sm" type="button">Clear</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Transfer Queue & Diagnostic Log Dock -->
+    <footer class="bottom-dock">
+      <div id="dock-header" class="dock-header">
+        <div class="dock-tabs">
+          <button id="dock-tab-queue" class="dock-tab active" type="button">
+            Transfers <span id="queue-count" class="dock-count">0</span>
+          </button>
+          <button id="dock-tab-logs" class="dock-tab" type="button">
+            Logs <span id="log-count" class="dock-count">0</span>
+          </button>
+        </div>
+        <div class="dock-summary">
+          <span id="dock-status-text">Idle</span>
+          <div id="dock-mini-wrap" class="dock-mini-progress hidden">
+            <div id="dock-mini-fill" style="width: 0%"></div>
+          </div>
+          <span id="dock-speed-text" style="font-variant-numeric:tabular-nums;"></span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <button id="btn-legal-notice" class="dock-legal" type="button" title="View disclaimer and legal notices">
+            Provided &ldquo;as is&rdquo; without warranty · Android is a trademark of Google LLC.
+          </button>
+          <button id="btn-stop-queue" class="btn btn-sm hidden" style="color:var(--danger)" type="button">Stop</button>
+          <button id="btn-toggle-dock" class="btn btn-ghost btn-icon-sm" type="button" title="Toggle panel" aria-label="Toggle panel">
+            <svg id="dock-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="18 15 12 9 6 15"></polyline>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="dock-body" class="dock-body hidden">
+        <div id="panel-queue" class="transfer-list">
+          <div style="color:var(--text-tertiary);font-size:12px;padding:8px 0;text-align:center;">
+            No transfers yet.
+          </div>
+        </div>
+        <div id="panel-logs" class="log-panel hidden">
+          <div class="log-controls">
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+              <input id="chk-zlp" type="checkbox" checked />
+              Send ZLP (zero-length packet) on USB Bulk OUT boundary
+            </label>
+            <div style="display:flex;gap:6px;">
+              <button id="btn-copy-logs" class="btn btn-sm" type="button">Copy Logs</button>
+              <button id="btn-clear-logs" class="btn btn-sm" type="button">Clear</button>
+            </div>
+          </div>
+          <div id="log-list" class="log-list"></div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Hidden file inputs for fallback upload -->
+  <input id="input-upload-files" type="file" multiple hidden />
+  <input id="input-upload-folder" type="file" webkitdirectory multiple hidden />
+
+  <!-- Modal: Connection & Troubleshooting Guide -->
+  <div id="modal-guide" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-guide-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modal-guide-title">Connection Guide &amp; Troubleshooting</h2>
+        <button class="btn btn-ghost btn-icon-sm" data-close-modal="modal-guide" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="guide-section">
+          <h3>Requirements</h3>
+          <ul>
+            <li><strong>Supported browsers</strong>: Desktop Google Chrome, Microsoft Edge, or Opera (Safari and Firefox do not support WebUSB).</li>
+            <li><strong>Supported OS</strong>: macOS, Linux, and ChromeOS (Windows' built-in MTP driver claims the device, so WebUSB is blocked unless replaced with WinUSB).</li>
+            <li><strong>Secure context</strong>: Must be opened over <code>https://</code> or <code>http://localhost</code>.</li>
+          </ul>
+        </div>
+        <div class="guide-section">
+          <h3>If macOS says &ldquo;Unable to claim USB interface&rdquo;</h3>
+          <p>
+            On macOS, <code>ptpcamerad</code> or another app can hold the Android MTP interface (class <code>0x06</code>). Quit the following apps and reconnect:
+          </p>
+          <ul>
+            <li>Preview, Photos, or Image Capture</li>
+            <li>Android File Transfer, OpenMTP, MacDroid, or Android Studio</li>
+            <li>Run <code>adb kill-server</code> in Terminal if adb is running</li>
+          </ul>
+          <p style="margin-top:6px;">To check which process holds the USB interface:</p>
+          <div class="code-block">
+            <code id="cmd-ioreg">ioreg -l -w0 -r -c IOUSBHostInterface | grep -E '^\+-o |UsbExclusiveOwner'</code>
+            <button id="btn-copy-ioreg" class="btn btn-sm" type="button">Copy</button>
+          </div>
+        </div>
+        <div class="guide-section">
+          <h3>If your device doesn&rsquo;t appear or storage is empty</h3>
+          <ul>
+            <li>Use a data-capable USB cable, not a charge-only cable (USB 3.x cables are much faster for large videos).</li>
+            <li>Unlock the phone, switch USB mode to &ldquo;No data transfer / Charging&rdquo;, then back to <strong>File Transfer (MTP)</strong>.</li>
+            <li>For older devices not matched by the default filter, you can list all USB devices below:</li>
+          </ul>
+          <div style="margin-top:8px;">
+            <button id="btn-connect-all" class="btn btn-sm" type="button">Show All USB Devices &amp; Connect</button>
+          </div>
+        </div>
+        <div class="guide-section">
+          <h3>Behavior &amp; Known Limits</h3>
+          <ul>
+            <li><strong>Multiple Android devices</strong>: Click <strong>Connect Android</strong> again to add a second phone, then pick any connected device or Local Folder in the Left or Right pane selector to copy directly between phones or between Android and your computer.</li>
+            <li><strong>Stop button</strong>: Android can hang if sent a PTP Cancel command, so Stop finishes the current file and skips the remaining queue.</li>
+            <li><strong>Files over 4 GB</strong>: Downloads use 64-bit <code>ObjectSize</code> and <code>GetPartialObject64</code>. Uploads send <code>0xFFFFFFFF</code> length (depends on device responder support).</li>
+            <li><strong>Privacy</strong>: All transfers stay strictly local over USB. No files or filenames are sent to any server.</li>
+          </ul>
+        </div>
+        <div id="guide-legal" class="guide-section">
+          <h3>Disclaimer &amp; Legal</h3>
+          <p>
+            <strong>No Warranty / Limitation of Liability:</strong> This software is provided &ldquo;as is&rdquo;, without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose, and non-infringement. You use this software entirely at your own risk. In no event shall the authors or copyright holders be liable or provide any compensation for any data loss, file corruption, device malfunction, or any other direct, indirect, incidental, special, or consequential damages arising from or in connection with the use of, or inability to use, this software. Always keep independent backups of important files.
+          </p>
+          <p style="margin-top:6px;">
+            <strong>Trademarks:</strong> Android is a trademark of Google LLC. This project is independent and is not affiliated with, endorsed by, or sponsored by Google LLC.
+          </p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" data-close-modal="modal-guide" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Media Preview -->
+  <div id="modal-preview" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-preview-title">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h2 id="modal-preview-title" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Preview</h2>
+        <button class="btn btn-ghost btn-icon-sm" data-close-modal="modal-preview" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="preview-stage" class="preview-stage"></div>
+        <div id="preview-meta" class="preview-meta"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-preview-prev" class="btn btn-sm" type="button">← Previous</button>
+        <button id="btn-preview-next" class="btn btn-sm" type="button">Next →</button>
+        <button id="btn-preview-save" class="btn btn-primary btn-sm" type="button">Copy to Local</button>
+        <button class="btn btn-sm" data-close-modal="modal-preview" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Generic Prompt / Confirm -->
+  <div id="modal-dialog" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-dialog-title">
+    <div class="modal" style="max-width:430px;">
+      <div class="modal-header">
+        <h2 id="modal-dialog-title">Confirm</h2>
+        <button id="btn-dialog-close" class="btn btn-ghost btn-icon-sm" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="modal-dialog-msg" style="margin:0;color:var(--text-secondary);"></p>
+        <label id="modal-dialog-input-wrap" class="field-label hidden">
+          <span id="modal-dialog-input-label">Name</span>
+          <input id="modal-dialog-input" class="text-input" type="text" />
+        </label>
+        <label id="modal-dialog-apply-all-wrap" class="hidden" style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);cursor:pointer;">
+          <input id="modal-dialog-apply-all" type="checkbox" />
+          Apply to all remaining conflicts
+        </label>
+      </div>
+      <div id="modal-dialog-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

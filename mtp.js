@@ -2,7 +2,7 @@
  * mtp.js — Zero-dependency MTP (Media Transfer Protocol) / PTP (ISO 15740)
  * implementation over WebUSB API.
  *
- * Designed specifically for Android <-> macOS Chrome/Chromium transfers.
+ * Designed for cross-platform WebUSB transfers (macOS, Linux, ChromeOS, and Android Chrome).
  * Supports:
  *  - Device discovery (Still Image 0x06/0x01/0x01, 0x06/*, vendor-specific 0xFF/0xFF/0x00)
  *  - Session management & stale data draining
@@ -527,7 +527,7 @@ export class MtpClient {
   static async requestDevice({ showAll = false } = {}) {
     if (!("usb" in navigator)) {
       throw new MtpError(
-        "This browser does not support the WebUSB API. Please use Chrome, Edge, or Opera on macOS, Linux, or ChromeOS."
+        "This browser does not support the WebUSB API. Please use Chrome (desktop or Android), Edge, or Opera on macOS, Linux, ChromeOS, or Android."
       );
     }
     const filters = showAll

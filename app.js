@@ -4,11 +4,11 @@
  * Supports:
  *  - Multiple simultaneous Android devices over WebUSB (each with its own MtpClient)
  *  - Symmetric Left & Right panes: either pane can display any connected Android
- *    device, Demo Mode, or a local Mac folder (File System Access API)
- *  - Identical UI on both Android and Mac panes: Grid & List views, lazy thumbnails,
+ *    device, Demo Mode, or a local folder (File System Access API)
+ *  - Identical UI on both Android and Local panes: Grid & List views, lazy thumbnails,
  *    type filters, live search, sorting, breadcrumbs, preview lightbox, rename, delete
- *  - All 4 transfer directions: Android <-> Mac, direct streaming Android <-> Android,
- *    and Mac <-> Mac, plus Finder & cross-pane Drag & Drop
+ *  - All 4 transfer directions: Android <-> Local, direct streaming Android <-> Android,
+ *    and Local <-> Local, plus file manager & cross-pane Drag & Drop
  */
 
 import {
@@ -21,14 +21,14 @@ import {
   guessMimeType,
   hasInvalidMtpChars,
   sanitizeFilename,
-} from "./mtp.js";
+} from "./mtp.js?v=3";
 
 /* --------------------------------------------------------------------------
    SVG Icons (inline, zero external dependencies)
    -------------------------------------------------------------------------- */
 const ICONS = {
   phoneHeader: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>`,
-  macHeader: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>`,
+  localHeader: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>`,
   folder: `<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" opacity="0.9"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>`,
   folderSm: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>`,
   image: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>`,
@@ -145,12 +145,12 @@ function createDemoFilesystem() {
 function createPaneState(id, defaultSourceType) {
   return {
     id,
-    sourceType: defaultSourceType, // "android" | "mac"
+    sourceType: defaultSourceType, // "android" | "local"
     deviceId: null,
     storageId: null,
     androidPath: [{ handle: ROOT_HANDLE, name: "Root" }],
-    macRootHandle: null,
-    macPath: [], // [{ name, handle }]
+    localRootHandle: null,
+    localPath: [], // [{ name, handle }]
     items: [], // normalized PaneItem[]
     selected: new Set(), // Set<string> (item.key)
     lastIndex: null,
@@ -158,7 +158,7 @@ function createPaneState(id, defaultSourceType) {
     search: "",
     sort: "name", // "name" | "date" | "size" | "type"
     view: "grid", // "grid" | "list"
-    macThumbCache: new Map(), // key -> objectURL
+    localThumbCache: new Map(), // key -> objectURL
     thumbToken: 0,
   };
 }
@@ -174,7 +174,7 @@ const state = {
 
   panes: {
     left: createPaneState("left", "android"),
-    right: createPaneState("right", "mac"),
+    right: createPaneState("right", "local"),
   },
   activePaneId: "left",
   uploadTargetPaneId: "left",
@@ -228,12 +228,12 @@ function buildPaneEls(p) {
     body: $(`${p}-body`),
     empty: $(`${p}-empty`),
     emptyAndroid: $(`${p}-empty-android`),
-    emptyMac: $(`${p}-empty-mac`),
+    emptyLocal: $(`${p}-empty-local`),
     btnConnectEmpty: $(`btn-${p}-connect-empty`),
     btnDemoStart: $(`btn-${p}-demo-start`),
-    btnOpenMacAlt: $(`btn-${p}-open-mac-alt`),
-    btnPickMac: $(`btn-${p}-pick-mac`),
-    btnConnectMacAlt: $(`btn-${p}-connect-mac-alt`),
+    btnOpenLocalAlt: $(`btn-${p}-open-local-alt`),
+    btnPickLocal: $(`btn-${p}-pick-local`),
+    btnConnectLocalAlt: $(`btn-${p}-connect-local-alt`),
     btnSendFiles: $(`btn-${p}-send-files`),
     btnSendFolder: $(`btn-${p}-send-folder`),
     files: $(`${p}-files`),
@@ -334,15 +334,15 @@ function isPaneReady(pane) {
   if (pane.sourceType === "android") {
     return Boolean(getPaneDevice(pane));
   }
-  return Boolean(pane.macRootHandle);
+  return Boolean(pane.localRootHandle);
 }
 
 function currentAndroidHandle(pane) {
   return pane.androidPath[pane.androidPath.length - 1]?.handle ?? ROOT_HANDLE;
 }
 
-function currentMacDirHandle(pane) {
-  return pane.macPath[pane.macPath.length - 1]?.handle || pane.macRootHandle;
+function currentLocalDirHandle(pane) {
+  return pane.localPath[pane.localPath.length - 1]?.handle || pane.localRootHandle;
 }
 
 function paneShortLabel(pane) {
@@ -350,7 +350,7 @@ function paneShortLabel(pane) {
     const dev = getPaneDevice(pane);
     return dev ? dev.name : "Android";
   }
-  return pane.macRootHandle ? pane.macRootHandle.name : "Local";
+  return pane.localRootHandle ? pane.localRootHandle.name : "Local";
 }
 
 function normalizeAndroidItem(raw) {
@@ -368,7 +368,7 @@ function normalizeAndroidItem(raw) {
   };
 }
 
-function normalizeMacItem({ name, handle, isFolder, size, modifiedAt }) {
+function normalizeLocalItem({ name, handle, isFolder, size, modifiedAt }) {
   return {
     key: name,
     handle: null,
@@ -383,11 +383,11 @@ function normalizeMacItem({ name, handle, isFolder, size, modifiedAt }) {
   };
 }
 
-function clearMacThumbCache(pane) {
-  for (const url of pane.macThumbCache.values()) {
+function clearLocalThumbCache(pane) {
+  for (const url of pane.localThumbCache.values()) {
     if (url.startsWith("blob:")) URL.revokeObjectURL(url);
   }
-  pane.macThumbCache.clear();
+  pane.localThumbCache.clear();
 }
 
 function clearDeviceThumbCache(dev) {
@@ -478,11 +478,13 @@ function initTheme() {
 }
 
 function openModal(id) {
-  $(id).classList.remove("hidden");
+  const el = $(id);
+  if (el) el.classList.remove("hidden");
 }
 
 function closeModal(id) {
-  $(id).classList.add("hidden");
+  const el = $(id);
+  if (el) el.classList.add("hidden");
   if (id === "modal-preview" && state.previewObjectUrl) {
     URL.revokeObjectURL(state.previewObjectUrl);
     state.previewObjectUrl = null;
@@ -571,7 +573,7 @@ function checkEnvironment() {
   } else if (!hasWebUsb) {
     els.envBanner.classList.remove("hidden");
     els.envBannerMsg.textContent =
-      "This browser does not support WebUSB. Please use Chrome, Edge, or Opera on macOS, Linux, or ChromeOS (you can still try the UI in Demo Mode).";
+      "This browser does not support WebUSB. Please use Chrome (desktop or Android), Edge, or Opera on macOS, Linux, ChromeOS, or Android (you can still try the UI in Demo Mode).";
   } else if (isWindows) {
     els.envBanner.classList.remove("hidden");
     els.envBannerMsg.textContent =
@@ -597,8 +599,8 @@ function pickAutoTargetPaneForNewDevice(preferredPaneId = null) {
   }
   if (!isPaneReady(state.panes.left)) return "left";
   if (!isPaneReady(state.panes.right)) return "right";
-  // If right is Mac and left is already an Android device, put the 2nd Android on right
-  if (state.panes.left.sourceType === "android" && state.panes.right.sourceType === "mac") {
+  // If right is Local and left is already an Android device, put the 2nd Android on right
+  if (state.panes.left.sourceType === "android" && state.panes.right.sourceType === "local") {
     return "right";
   }
   return "left";
@@ -684,7 +686,7 @@ function renderHeaderDevices() {
 
   for (const p of PANE_IDS) {
     paneEls[p].btnConnectEmpty.disabled = state.connecting;
-    paneEls[p].btnConnectMacAlt.disabled = state.connecting;
+    paneEls[p].btnConnectLocalAlt.disabled = state.connecting;
   }
 }
 
@@ -890,20 +892,20 @@ async function assignDeviceToPane(pane, deviceId) {
   await loadPaneFolder(pane);
 }
 
-async function switchPaneToMac(pane, { promptPicker = false } = {}) {
+async function switchPaneToLocal(pane, { promptPicker = false } = {}) {
   pane.thumbToken++;
-  pane.sourceType = "mac";
-  if (promptPicker || !pane.macRootHandle) {
+  pane.sourceType = "local";
+  if (promptPicker || !pane.localRootHandle) {
     if (promptPicker) {
-      const picked = await pickMacFolderForPane(pane);
-      if (!picked && !pane.macRootHandle) {
+      const picked = await pickLocalFolderForPane(pane);
+      if (!picked && !pane.localRootHandle) {
         updateAllPaneChrome();
       }
       return;
     }
   }
   updateAllPaneChrome();
-  if (pane.macRootHandle) {
+  if (pane.localRootHandle) {
     await loadPaneFolder(pane);
   }
 }
@@ -916,8 +918,8 @@ async function swapPanes() {
     "deviceId",
     "storageId",
     "androidPath",
-    "macRootHandle",
-    "macPath",
+    "localRootHandle",
+    "localPath",
     "items",
     "selected",
     "lastIndex",
@@ -925,7 +927,7 @@ async function swapPanes() {
     "search",
     "sort",
     "view",
-    "macThumbCache",
+    "localThumbCache",
   ];
   left.thumbToken++;
   right.thumbToken++;
@@ -983,15 +985,15 @@ function renderPaneSourceSelect(pane) {
   }
   select.appendChild(devGroup);
 
-  const macGroup = document.createElement("optgroup");
-  macGroup.label = "This Computer";
-  const macOpt = document.createElement("option");
-  macOpt.value = "mac";
-  macOpt.textContent = pane.macRootHandle
-    ? `Local: ${pane.macRootHandle.name}`
+  const localGroup = document.createElement("optgroup");
+  localGroup.label = "This Computer";
+  const localOpt = document.createElement("option");
+  localOpt.value = "local";
+  localOpt.textContent = pane.localRootHandle
+    ? `Local: ${pane.localRootHandle.name}`
     : "Local Folder";
-  macGroup.appendChild(macOpt);
-  select.appendChild(macGroup);
+  localGroup.appendChild(localOpt);
+  select.appendChild(localGroup);
 
   const actGroup = document.createElement("optgroup");
   actGroup.label = "Actions";
@@ -1000,10 +1002,10 @@ function renderPaneSourceSelect(pane) {
   actConnect.textContent = "+ Connect Android Device...";
   actGroup.appendChild(actConnect);
 
-  const actMac = document.createElement("option");
-  actMac.value = "__open_mac_folder__";
-  actMac.textContent = "Open Local Folder...";
-  actGroup.appendChild(actMac);
+  const actLocal = document.createElement("option");
+  actLocal.value = "__open_local_folder__";
+  actLocal.textContent = "Open Local Folder...";
+  actGroup.appendChild(actLocal);
 
   if (!state.devices.has("demo")) {
     const actDemo = document.createElement("option");
@@ -1013,8 +1015,8 @@ function renderPaneSourceSelect(pane) {
   }
   select.appendChild(actGroup);
 
-  if (pane.sourceType === "mac") {
-    select.value = "mac";
+  if (pane.sourceType === "local") {
+    select.value = "local";
   } else if (pane.deviceId && state.devices.has(pane.deviceId)) {
     select.value = `dev:${pane.deviceId}`;
   } else {
@@ -1067,8 +1069,8 @@ function updatePaneChrome(pane) {
   renderPaneSourceSelect(pane);
   renderPaneStorages(pane);
 
-  pe.sourceIcon.innerHTML = isAndroid ? ICONS.phoneHeader : ICONS.macHeader;
-  pe.sourceIcon.classList.toggle("mac", !isAndroid);
+  pe.sourceIcon.innerHTML = isAndroid ? ICONS.phoneHeader : ICONS.localHeader;
+  pe.sourceIcon.classList.toggle("local", !isAndroid);
 
   pe.btnChooseFolder.classList.toggle("hidden", isAndroid);
   pe.btnNewFolder.disabled = !ready;
@@ -1081,7 +1083,7 @@ function updatePaneChrome(pane) {
   pe.empty.classList.toggle("hidden", ready);
   if (!ready) {
     pe.emptyAndroid.classList.toggle("hidden", !isAndroid);
-    pe.emptyMac.classList.toggle("hidden", isAndroid);
+    pe.emptyLocal.classList.toggle("hidden", isAndroid);
   }
   pe.files.classList.toggle("hidden", !ready);
 
@@ -1105,9 +1107,9 @@ function updateAllPaneChrome() {
 }
 
 /* --------------------------------------------------------------------------
-   Mac Folder Picker (per Pane)
+   Local Folder Picker (per Pane)
    -------------------------------------------------------------------------- */
-async function pickMacFolderForPane(pane) {
+async function pickLocalFolderForPane(pane) {
   if (!("showDirectoryPicker" in window)) {
     showToast(
       'This browser does not support picking a local folder directly. Use "Send Files" instead.',
@@ -1118,9 +1120,9 @@ async function pickMacFolderForPane(pane) {
   }
   try {
     const dir = await window.showDirectoryPicker({ mode: "readwrite" });
-    pane.sourceType = "mac";
-    pane.macRootHandle = dir;
-    pane.macPath = [{ name: dir.name, handle: dir }];
+    pane.sourceType = "local";
+    pane.localRootHandle = dir;
+    pane.localPath = [{ name: dir.name, handle: dir }];
     pane.filter = "all";
     pane.search = "";
     paneEls[pane.id].search.value = "";
@@ -1153,10 +1155,10 @@ async function loadPaneFolder(pane) {
   pane.lastIndex = null;
   renderPaneBreadcrumbs(pane);
 
-  if (pane.sourceType === "mac") {
-    const dir = currentMacDirHandle(pane);
+  if (pane.sourceType === "local") {
+    const dir = currentLocalDirHandle(pane);
     if (!dir) return;
-    clearMacThumbCache(pane);
+    clearLocalThumbCache(pane);
     setPaneLoading(pane.id, true, "Loading local folder...");
     try {
       const entries = [];
@@ -1174,7 +1176,7 @@ async function loadPaneFolder(pane) {
             // ignore unreadable file metadata
           }
         }
-        entries.push(normalizeMacItem({ name, handle, isFolder, size, modifiedAt }));
+        entries.push(normalizeLocalItem({ name, handle, isFolder, size, modifiedAt }));
       }
       pane.items = entries;
       renderPaneFiles(pane);
@@ -1227,7 +1229,7 @@ async function loadPaneFolder(pane) {
   }
 }
 
-async function generateMacImageThumbnail(file) {
+async function generateLocalImageThumbnail(file) {
   const lower = file.name.toLowerCase();
   if (lower.endsWith(".svg") || file.size <= 300 * 1024) {
     return URL.createObjectURL(file);
@@ -1260,7 +1262,7 @@ async function generateMacImageThumbnail(file) {
   return URL.createObjectURL(file);
 }
 
-function generateMacVideoThumbnail(file) {
+function generateLocalVideoThumbnail(file) {
   return new Promise((resolve) => {
     const srcUrl = URL.createObjectURL(file);
     const video = document.createElement("video");
@@ -1319,8 +1321,8 @@ function generateMacVideoThumbnail(file) {
 
 function getCachedThumbUrl(pane, item) {
   if (item.thumbUrl) return item.thumbUrl;
-  if (pane.sourceType === "mac") {
-    return pane.macThumbCache.get(item.key) || null;
+  if (pane.sourceType === "local") {
+    return pane.localThumbCache.get(item.key) || null;
   }
   const dev = getPaneDevice(pane);
   if (!dev) return null;
@@ -1368,37 +1370,37 @@ function injectThumbIntoDOM(pane, item, url) {
 }
 
 /**
- * Serialized lazy thumbnail generator for BOTH Android USB devices and local Mac folders.
+ * Serialized lazy thumbnail generator for BOTH Android USB devices and local folders.
  * For USB devices, automatically pauses only while that specific device is busy transferring.
  */
 async function schedulePaneThumbnails(pane, items) {
   const token = ++pane.thumbToken;
 
-  if (pane.sourceType === "mac") {
+  if (pane.sourceType === "local") {
     const candidates = items.filter(
       (it) =>
         !it.isFolder &&
         (it.kind === "image" || it.kind === "video") &&
         it.fsHandle &&
-        !pane.macThumbCache.has(it.key)
+        !pane.localThumbCache.has(it.key)
     );
     for (const item of candidates) {
-      if (token !== pane.thumbToken || pane.sourceType !== "mac") return;
+      if (token !== pane.thumbToken || pane.sourceType !== "local") return;
       try {
         const file = await item.fsHandle.getFile();
         if (token !== pane.thumbToken) return;
         let url = null;
         if (item.kind === "image") {
-          url = await generateMacImageThumbnail(file);
+          url = await generateLocalImageThumbnail(file);
         } else if (item.kind === "video") {
-          url = await generateMacVideoThumbnail(file);
+          url = await generateLocalVideoThumbnail(file);
         }
         if (token !== pane.thumbToken) {
           if (url && url.startsWith("blob:")) URL.revokeObjectURL(url);
           return;
         }
         if (url) {
-          pane.macThumbCache.set(item.key, url);
+          pane.localThumbCache.set(item.key, url);
           injectThumbIntoDOM(pane, item, url);
         }
       } catch {
@@ -1477,7 +1479,7 @@ function updatePaneFilterChips(pane) {
 
 function renderPaneBreadcrumbs(pane) {
   const pe = paneEls[pane.id];
-  const pathArr = pane.sourceType === "mac" ? pane.macPath : pane.androidPath;
+  const pathArr = pane.sourceType === "local" ? pane.localPath : pane.androidPath;
   pe.btnUp.disabled = pathArr.length <= 1;
   pe.breadcrumbs.replaceChildren();
 
@@ -1494,8 +1496,8 @@ function renderPaneBreadcrumbs(pane) {
     btn.textContent = seg.name;
     btn.onclick = () => {
       if (idx === pathArr.length - 1) return;
-      if (pane.sourceType === "mac") {
-        pane.macPath = pane.macPath.slice(0, idx + 1);
+      if (pane.sourceType === "local") {
+        pane.localPath = pane.localPath.slice(0, idx + 1);
       } else {
         pane.androidPath = pane.androidPath.slice(0, idx + 1);
       }
@@ -1712,8 +1714,8 @@ function togglePaneSelect(pane, key, idx, items, { multi = false, range = false 
 
 function openPaneItem(pane, item) {
   if (item.isFolder) {
-    if (pane.sourceType === "mac") {
-      pane.macPath.push({ name: item.name, handle: item.fsHandle });
+    if (pane.sourceType === "local") {
+      pane.localPath.push({ name: item.name, handle: item.fsHandle });
     } else {
       pane.androidPath.push({ handle: item.handle, name: item.name });
     }
@@ -1727,9 +1729,9 @@ function openPaneItem(pane, item) {
 
 function canCopyDirection(srcPane, dstPane) {
   if (!isPaneReady(srcPane) || srcPane.selected.size === 0) return false;
-  if (dstPane.sourceType === "mac") {
-    // Android -> Mac allows Blob download fallback even if Mac folder isn't open yet
-    return srcPane.sourceType === "android" || Boolean(dstPane.macRootHandle);
+  if (dstPane.sourceType === "local") {
+    // Android -> Local allows Blob download fallback even if a local folder isn't open yet
+    return srcPane.sourceType === "android" || Boolean(dstPane.localRootHandle);
   }
   return isPaneReady(dstPane);
 }
@@ -1759,7 +1761,7 @@ function updateSelectionUI() {
       const canRename =
         count === 1 &&
         (pane.sourceType === "android" ||
-          (pane.sourceType === "mac" && single && typeof single.fsHandle?.move === "function"));
+          (pane.sourceType === "local" && single && typeof single.fsHandle?.move === "function"));
       pe.btnRename.disabled = !canRename;
     }
   }
@@ -1907,7 +1909,7 @@ async function collectAndroidFilesRecursively(dev, storageId, item, relPath = ""
   return results;
 }
 
-async function collectMacFilesRecursively(item, relPath = "") {
+async function collectLocalFilesRecursively(item, relPath = "") {
   if (!item.isFolder) {
     const file = await item.fsHandle.getFile();
     return [{ file, item, relPath }];
@@ -1918,8 +1920,8 @@ async function collectMacFilesRecursively(item, relPath = "") {
     if (name.startsWith(".")) continue;
     if (handle.kind === "directory") {
       results.push(
-        ...(await collectMacFilesRecursively(
-          normalizeMacItem({ name, handle, isFolder: true }),
+        ...(await collectLocalFilesRecursively(
+          normalizeLocalItem({ name, handle, isFolder: true }),
           subPath
         ))
       );
@@ -1927,7 +1929,7 @@ async function collectMacFilesRecursively(item, relPath = "") {
       const file = await handle.getFile();
       results.push({
         file,
-        item: normalizeMacItem({
+        item: normalizeLocalItem({
           name,
           handle,
           isFolder: false,
@@ -1941,7 +1943,7 @@ async function collectMacFilesRecursively(item, relPath = "") {
   return results;
 }
 
-async function ensureMacSubdir(baseDir, relPath) {
+async function ensureLocalSubdir(baseDir, relPath) {
   let dir = baseDir;
   if (!relPath) return dir;
   for (const part of relPath.split("/").filter(Boolean)) {
@@ -2045,8 +2047,8 @@ async function isSameLocation(srcPane, dstPane) {
       currentAndroidHandle(srcPane) === currentAndroidHandle(dstPane)
     );
   }
-  const srcDir = currentMacDirHandle(srcPane);
-  const dstDir = currentMacDirHandle(dstPane);
+  const srcDir = currentLocalDirHandle(srcPane);
+  const dstDir = currentLocalDirHandle(dstPane);
   if (!srcDir || !dstDir) return false;
   if (srcDir === dstDir) return true;
   if (typeof srcDir.isSameEntry === "function") {
@@ -2057,7 +2059,7 @@ async function isSameLocation(srcPane, dstPane) {
 
 /* --------------------------------------------------------------------------
    Unified Copy Engine: All 4 Directions
-   (Android -> Mac, Mac -> Android, Android -> Android, Mac -> Mac)
+   (Android -> Local, Local -> Android, Android -> Android, Local -> Local)
    -------------------------------------------------------------------------- */
 async function copyBetweenPanes(srcPaneId, dstPaneId, explicitItems = null) {
   const srcPane = state.panes[srcPaneId];
@@ -2076,14 +2078,14 @@ async function copyBetweenPanes(srcPaneId, dstPaneId, explicitItems = null) {
     return;
   }
 
-  // Prepare Mac destination (allowing Blob fallback for Android -> Mac)
-  let targetMacDir = null;
-  if (dstPane.sourceType === "mac") {
-    targetMacDir = currentMacDirHandle(dstPane);
-    if (!targetMacDir) {
-      if (srcPane.sourceType === "mac") {
-        targetMacDir = await pickMacFolderForPane(dstPane);
-        if (!targetMacDir) return;
+  // Prepare Local destination (allowing Blob fallback for Android -> Local)
+  let targetLocalDir = null;
+  if (dstPane.sourceType === "local") {
+    targetLocalDir = currentLocalDirHandle(dstPane);
+    if (!targetLocalDir) {
+      if (srcPane.sourceType === "local") {
+        targetLocalDir = await pickLocalFolderForPane(dstPane);
+        if (!targetLocalDir) return;
       } else if ("showDirectoryPicker" in window && (selected.length > 1 || selected.some((i) => i.isFolder))) {
         const choice = await showDialog({
           title: "Local Destination",
@@ -2096,8 +2098,8 @@ async function copyBetweenPanes(srcPaneId, dstPaneId, explicitItems = null) {
         });
         if (!choice.action || choice.action === "cancel") return;
         if (choice.action === "pick") {
-          targetMacDir = await pickMacFolderForPane(dstPane);
-          if (!targetMacDir) return;
+          targetLocalDir = await pickLocalFolderForPane(dstPane);
+          if (!targetLocalDir) return;
         }
       }
     }
@@ -2115,7 +2117,7 @@ async function copyBetweenPanes(srcPaneId, dstPaneId, explicitItems = null) {
   const badgeText =
     srcPane.sourceType === "android" && dstPane.sourceType === "android"
       ? "A → A"
-      : srcPane.sourceType === "mac" && dstPane.sourceType === "mac"
+      : srcPane.sourceType === "local" && dstPane.sourceType === "local"
       ? "L → L"
       : srcPane.sourceType === "android"
       ? "A → L"
@@ -2139,7 +2141,7 @@ async function copyBetweenPanes(srcPaneId, dstPaneId, explicitItems = null) {
       }
     } else {
       for (const it of selected) {
-        flat.push(...(await collectMacFilesRecursively(it, "")));
+        flat.push(...(await collectLocalFilesRecursively(it, "")));
       }
     }
 
@@ -2193,8 +2195,8 @@ async function copyBetweenPanes(srcPaneId, dstPaneId, explicitItems = null) {
       };
 
       try {
-        // ---- DESTINATION: MAC ----
-        if (dstPane.sourceType === "mac") {
+        // ---- DESTINATION: LOCAL ----
+        if (dstPane.sourceType === "local") {
           const srcItem = task.entry.item;
           const srcFile = task.entry.file || null;
 
@@ -2203,8 +2205,8 @@ async function copyBetweenPanes(srcPaneId, dstPaneId, explicitItems = null) {
             task.status = "done";
             task.done = task.total;
             addLog("ok", `[Demo] Copied ${routeLabel}: ${task.name}`);
-          } else if (targetMacDir) {
-            const destDir = await ensureMacSubdir(targetMacDir, task.entry.relPath);
+          } else if (targetLocalDir) {
+            const destDir = await ensureLocalSubdir(targetLocalDir, task.entry.relPath);
             let fileName = sanitizeFilename(srcFile ? srcFile.name : srcItem.name);
 
             let exists = false;
@@ -2238,7 +2240,7 @@ async function copyBetweenPanes(srcPaneId, dstPaneId, explicitItems = null) {
             const writable = await fileHandle.createWritable();
             try {
               if (srcFile) {
-                // Mac -> Mac streaming copy
+                // Local -> Local streaming copy
                 const reader = srcFile.stream().getReader();
                 let written = 0;
                 while (true) {
@@ -2249,7 +2251,7 @@ async function copyBetweenPanes(srcPaneId, dstPaneId, explicitItems = null) {
                   onProgress(written, srcFile.size || written);
                 }
               } else {
-                // Android USB -> Mac streaming download
+                // Android USB -> Local streaming download
                 await srcDev.client.downloadObjectStream(
                   srcItem,
                   async (chunk) => {
@@ -2370,7 +2372,7 @@ async function copyBetweenPanes(srcPaneId, dstPaneId, explicitItems = null) {
             const uploadName = doSafeReplace ? `.mtptmp-${targetName}` : targetName;
             let uploaded;
 
-            // Source is Mac file (or Demo synthetic blob) -> Android USB
+            // Source is Local file (or Demo synthetic blob) -> Android USB
             if (task.entry.file || srcDev?.type === "demo") {
               const fileObj =
                 task.entry.file ||
@@ -2642,8 +2644,8 @@ async function uploadEntriesToPane(pane, entries) {
         renderTransferQueue();
       }
     } else {
-      // Dropped onto an open Mac folder
-      const targetMacDir = currentMacDirHandle(targetPane);
+      // Dropped onto an open local folder
+      const targetLocalDir = currentLocalDirHandle(targetPane);
       for (const task of tasks) {
         if (state.stopRequested) {
           task.status = "skipped";
@@ -2654,7 +2656,7 @@ async function uploadEntriesToPane(pane, entries) {
         renderTransferQueue();
         const startTime = performance.now();
         try {
-          const destDir = await ensureMacSubdir(targetMacDir, task.relPath);
+          const destDir = await ensureLocalSubdir(targetLocalDir, task.relPath);
           let fileName = sanitizeFilename(task.file.name);
           let exists = false;
           try {
@@ -2776,7 +2778,7 @@ async function readDroppedItems(dataTransfer) {
 }
 
 /* --------------------------------------------------------------------------
-   Symmetric File Management: New Folder, Rename, Delete (Android AND Mac)
+   Symmetric File Management: New Folder, Rename, Delete (Android AND Local)
    -------------------------------------------------------------------------- */
 async function createPaneFolder(pane) {
   if (!isPaneReady(pane)) return;
@@ -2794,8 +2796,8 @@ async function createPaneFolder(pane) {
   const safe = sanitizeFilename(res.value);
 
   try {
-    if (pane.sourceType === "mac") {
-      const dir = currentMacDirHandle(pane);
+    if (pane.sourceType === "local") {
+      const dir = currentLocalDirHandle(pane);
       await dir.getDirectoryHandle(safe, { create: true });
     } else {
       const dev = getPaneDevice(pane);
@@ -2842,7 +2844,7 @@ async function renameSelectedInPane(pane) {
   if (res.action !== "ok" || !res.value || res.value === item.name) return;
 
   try {
-    if (pane.sourceType === "mac") {
+    if (pane.sourceType === "local") {
       if (typeof item.fsHandle?.move !== "function") {
         throw new Error("In-place rename is not supported for this local entry in your browser.");
       }
@@ -2897,8 +2899,8 @@ async function deleteSelectedInPane(pane) {
   let ok = 0;
   for (const t of targets) {
     try {
-      if (pane.sourceType === "mac") {
-        const dir = currentMacDirHandle(pane);
+      if (pane.sourceType === "local") {
+        const dir = currentLocalDirHandle(pane);
         await dir.removeEntry(t.name, { recursive: t.isFolder });
       } else {
         const dev = getPaneDevice(pane);
@@ -2924,7 +2926,7 @@ async function deleteSelectedInPane(pane) {
 }
 
 /* --------------------------------------------------------------------------
-   Unified Media Preview Lightbox (Works on BOTH Android AND Mac Panes!)
+   Unified Media Preview Lightbox (Works on BOTH Android AND Local Panes!)
    -------------------------------------------------------------------------- */
 async function openPreview(pane, item) {
   const mediaList = getFilteredPaneItems(pane).filter(
@@ -2954,12 +2956,12 @@ async function renderCurrentPreview() {
   els.btnPreviewSave.disabled =
     other.sourceType === "android"
       ? !isPaneReady(other)
-      : pane.sourceType === "mac" && !other.macRootHandle;
+      : pane.sourceType === "local" && !other.localRootHandle;
   els.previewMeta.textContent = `Source: ${paneShortLabel(pane)} · Size: ${formatBytes(item.size)} · Modified: ${formatDate(item.modifiedAt)} · ${state.previewIndex + 1} / ${state.previewItems.length}`;
   els.previewStage.innerHTML = `<div class="spinner" style="width:26px;height:26px;"></div>`;
 
-  // Local Mac preview — instant direct file URL!
-  if (pane.sourceType === "mac") {
+  // Local Folder preview — instant direct file URL!
+  if (pane.sourceType === "local") {
     try {
       const file = await item.fsHandle.getFile();
       const url = URL.createObjectURL(file);
@@ -3046,9 +3048,9 @@ function bindPaneEvents(paneId) {
       await connectUsb({ targetPaneId: paneId });
       return;
     }
-    if (val === "__open_mac_folder__") {
+    if (val === "__open_local_folder__") {
       renderPaneSourceSelect(pane);
-      await pickMacFolderForPane(pane);
+      await pickLocalFolderForPane(pane);
       return;
     }
     if (val === "__start_demo__") {
@@ -3056,8 +3058,8 @@ function bindPaneEvents(paneId) {
       await startDemoMode(paneId);
       return;
     }
-    if (val === "mac") {
-      await switchPaneToMac(pane);
+    if (val === "local") {
+      await switchPaneToLocal(pane);
       return;
     }
     if (val.startsWith("dev:")) {
@@ -3084,12 +3086,12 @@ function bindPaneEvents(paneId) {
     loadPaneFolder(pane);
   };
 
-  pe.btnChooseFolder.onclick = () => pickMacFolderForPane(pane);
+  pe.btnChooseFolder.onclick = () => pickLocalFolderForPane(pane);
   pe.btnNewFolder.onclick = () => createPaneFolder(pane);
   pe.btnRefresh.onclick = () => loadPaneFolder(pane);
 
   pe.btnUp.onclick = () => {
-    const arr = pane.sourceType === "mac" ? pane.macPath : pane.androidPath;
+    const arr = pane.sourceType === "local" ? pane.localPath : pane.androidPath;
     if (arr.length > 1) {
       arr.pop();
       loadPaneFolder(pane);
@@ -3106,9 +3108,9 @@ function bindPaneEvents(paneId) {
   // Empty state buttons
   pe.btnConnectEmpty.onclick = () => connectUsb({ targetPaneId: paneId });
   pe.btnDemoStart.onclick = () => startDemoMode(paneId);
-  pe.btnOpenMacAlt.onclick = () => pickMacFolderForPane(pane);
-  pe.btnPickMac.onclick = () => pickMacFolderForPane(pane);
-  pe.btnConnectMacAlt.onclick = () => connectUsb({ targetPaneId: paneId });
+  pe.btnOpenLocalAlt.onclick = () => pickLocalFolderForPane(pane);
+  pe.btnPickLocal.onclick = () => pickLocalFolderForPane(pane);
+  pe.btnConnectLocalAlt.onclick = () => connectUsb({ targetPaneId: paneId });
   pe.btnSendFiles.onclick = () => {
     state.uploadTargetPaneId = isPaneReady(pane) ? paneId : otherPaneId(paneId);
     els.inputUploadFiles.click();
@@ -3203,6 +3205,18 @@ function bindPaneEvents(paneId) {
 }
 
 function bindEvents() {
+  // Register modal close delegation first so modals can always be dismissed
+  document.addEventListener("click", (e) => {
+    const closeBtn = e.target?.closest?.("[data-close-modal]");
+    if (closeBtn) {
+      closeModal(closeBtn.dataset.closeModal);
+      return;
+    }
+    if (e.target?.classList?.contains("modal-backdrop") && e.target.id !== "modal-dialog") {
+      closeModal(e.target.id);
+    }
+  });
+
   for (const p of PANE_IDS) bindPaneEvents(p);
 
   els.btnConnect.onclick = () => {
@@ -3220,15 +3234,6 @@ function bindEvents() {
     setTheme(isDark ? "light" : "dark");
   };
   els.btnGuide.onclick = () => openModal("modal-guide");
-
-  document.querySelectorAll("[data-close-modal]").forEach((btn) => {
-    btn.onclick = () => closeModal(btn.dataset.closeModal);
-  });
-  document.querySelectorAll(".modal-backdrop").forEach((bd) => {
-    bd.addEventListener("click", (e) => {
-      if (e.target === bd && bd.id !== "modal-dialog") closeModal(bd.id);
-    });
-  });
 
   els.btnCopyIoreg.onclick = async () => {
     await navigator.clipboard?.writeText(els.btnCopyIoreg.previousElementSibling.textContent);

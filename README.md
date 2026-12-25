@@ -1,6 +1,6 @@
 # MTP Bridge
 
-A zero-dependency web app built with plain **HTML, CSS, and JavaScript** that transfers photos and videos directly between Android™ devices and your computer (macOS, Linux, or ChromeOS) — or directly between two connected Android™ devices — using the **WebUSB API** and the **MTP (Media Transfer Protocol)**.
+A zero-dependency web app built with plain **HTML, CSS, and JavaScript** that transfers photos and videos directly between Android™ devices and your computer (macOS, Linux, or ChromeOS) — or directly between Android™ devices using Chrome on Android over a USB-C / OTG cable — via the **WebUSB API** and the **MTP (Media Transfer Protocol)**.
 
 **Live App:** https://horo-t.github.io/mtp-bridge/
 
@@ -14,6 +14,13 @@ A zero-dependency web app built with plain **HTML, CSS, and JavaScript** that tr
 - `LICENSE` — MIT License
 - `tests/mtp.test.mjs` — Automated protocol, streaming, and static-integrity test suite (Node.js built-in test runner)
 
+## Supported Platforms
+
+- **macOS, Linux, and ChromeOS** (**Google Chrome**, **Microsoft Edge**, or **Opera**): Full support for WebUSB MTP transfers and Local Folder browsing (File System Access API).
+- **Android™** (**Google Chrome**): Connect directly to another Android™ device using a data-capable USB-C / OTG cable (set the target phone's USB mode to **File Transfer (MTP)**). Because Chrome for Android does not support the File System Access API (`showDirectoryPicker`), use standard browser downloads and the **Upload / Send Files** picker instead of Local Folder browsing.
+- **Windows**: Windows' built-in MTP driver claims the USB interface, so WebUSB is blocked unless the driver is replaced with WinUSB.
+- **Safari / Firefox**: Not supported (no WebUSB API).
+
 ## Running Locally
 
 WebUSB requires a secure context (`https://` or `http://localhost`).
@@ -22,7 +29,7 @@ WebUSB requires a secure context (`https://` or `http://localhost`).
 python3 -m http.server 8080
 ```
 
-Open `http://localhost:8080` in **Google Chrome** (or Edge / Opera) on macOS, Linux, or ChromeOS.
+Open `http://localhost:8080` in **Google Chrome** (desktop or Android), **Edge**, or **Opera**.
 
 ## Hosting on GitHub Pages
 
@@ -33,12 +40,20 @@ All asset paths are relative and require no build step:
 3. Under **Build and deployment**, set **Source** to **Deploy from a branch**, select the `main` branch and `/ (root)` folder, and click **Save**.
 4. Open `https://horo-t.github.io/mtp-bridge/` in Chrome.
 
-## Connection Tips (macOS)
+## Connection Tips
 
-1. Connect your Android™ phone with a data-capable USB cable and unlock the screen.
-2. Tap the USB notification on the phone and select **File Transfer (MTP)**.
-3. Quit **Preview**, **Photos**, **Image Capture**, **OpenMTP**, **Android File Transfer**, and **Android Studio** (and run `adb kill-server` if needed).
-4. If claiming the interface fails, check which process owns it in Terminal:
+### General & Android-to-Android (USB-C / OTG)
+
+1. Connect the target Android™ phone with a data-capable USB cable (or USB-C / OTG cable from another Android™ phone running Chrome) and unlock its screen.
+2. On the target phone, tap the USB notification and select **File Transfer (MTP)**.
+3. On Android-to-Android connections, make sure the phone running Chrome is acting as the USB host (controlling the connection) and the target phone is in **File Transfer (MTP)** mode.
+
+### macOS
+
+If claiming the USB interface fails on macOS:
+
+1. Quit **Preview**, **Photos**, **Image Capture**, **OpenMTP**, **Android File Transfer**, and **Android Studio** (and run `adb kill-server` if needed).
+2. Check which process holds the USB interface in Terminal:
 
 ```bash
 ioreg -l -w0 -r -c IOUSBHostInterface | grep -E '^\+-o |UsbExclusiveOwner'
@@ -47,8 +62,8 @@ ioreg -l -w0 -r -c IOUSBHostInterface | grep -E '^\+-o |UsbExclusiveOwner'
 ## Features
 
 - **Multiple Android™ devices & symmetric dual panes**: Connect two or more MTP devices at the same time and assign any connected device or Local Folder to either the Left or Right pane (with one-click Swap `⇄`).
-- **Device ↔ Device direct copy**: Streams files directly between two connected Android™ devices in 512 KB chunks without buffering large videos in RAM.
-- **Device ↔ Local Folder transfers**: Streaming downloads via `GetPartialObject64` / `GetPartialObject` / `GetObject` (>4 GB safe) directly to disk via the File System Access API, and streaming uploads via `SendObjectInfo` + `SendObject` with ZLP handling.
+- **Device ↔ Device direct copy**: Streams files directly between two connected Android™ devices in 512 KB chunks without buffering large videos in RAM — or copy directly from an Android™ phone running Chrome to/from another Android™ phone over USB-C / OTG.
+- **Device ↔ Local Folder transfers**: Streaming downloads via `GetPartialObject64` / `GetPartialObject` / `GetObject` (>4 GB safe) directly to disk via the File System Access API (with automatic browser download fallback on Android Chrome), and streaming uploads via `SendObjectInfo` + `SendObject` with ZLP handling.
 - **Unified device & local browser UI**: Identical Grid & List views, lazy image/video thumbnails, type filter (`All / Images / Videos / Folders`), search, sort, breadcrumbs, preview lightbox, rename, delete, new folder, and file manager or cross-pane drag & drop.
 - **Conflict handling**: Safe overwrite on MTP devices (temp upload → rename backup → rename into place → delete backup), keep both, or skip.
 - **Diagnostic logs & timeout guard**: Step-by-step USB/MTP handshake logs, 10-second handshake timeout with Cancel button, and configurable ZLP toggle.
@@ -75,4 +90,3 @@ Android is a trademark of Google LLC. This project is independent and is not aff
 ## License
 
 Released under the [MIT License](./LICENSE).
-

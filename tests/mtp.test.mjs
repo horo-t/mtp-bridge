@@ -649,8 +649,25 @@ test("index.html and README.md include MTP Bridge branding, disclaimer, and Goog
     assert.match(text, /provide (any )?compensation/i, `${f} should disclaim liability and compensation`);
   }
   const html = fs.readFileSync(path.join(ROOT_DIR, "index.html"), "utf8");
+  const appJs = fs.readFileSync(path.join(ROOT_DIR, "app.js"), "utf8");
   assert.match(html, /href="https:\/\/github\.com\/horo-t\/mtp-bridge"/, "index.html should link to GitHub repo");
   assert.match(html, /rel="noopener noreferrer"/, "external GitHub links should set rel=noopener noreferrer");
+
+  // Verify every data-close-modal target points to a real modal ID
+  const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+  const closeTargets = [...html.matchAll(/data-close-modal="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(closeTargets.length >= 4, "Expected at least 4 modal close buttons");
+  for (const targetId of closeTargets) {
+    assert.ok(htmlIds.has(targetId), `Modal close target #${targetId} missing in index.html`);
+  }
+
+  // Verify cache-bust query version matches across index.html and app.js
+  const cssVer = html.match(/href="\.\/styles\.css\?v=([^"]+)"/)?.[1];
+  const appVer = html.match(/src="\.\/app\.js\?v=([^"]+)"/)?.[1];
+  const mtpVer = appJs.match(/from "\.\/mtp\.js\?v=([^"]+)"/)?.[1];
+  assert.ok(cssVer && appVer && mtpVer, "All static assets should carry a ?v= cache-bust query");
+  assert.equal(cssVer, appVer, "styles.css and app.js versions should match");
+  assert.equal(appVer, mtpVer, "app.js and mtp.js versions should match");
 });
 
 /* --------------------------------------------------------------------------

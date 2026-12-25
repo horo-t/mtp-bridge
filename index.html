@@ -6,10 +6,10 @@
   <title>MTP Bridge — Browser-Based USB File Transfer for Android™</title>
   <meta
     name="description"
-    content="Zero-dependency vanilla HTML, CSS, and JavaScript dual-pane MTP bridge for transferring photos and videos directly over WebUSB between Android™ devices and your computer."
+    content="Zero-dependency vanilla HTML, CSS, and JavaScript dual-pane MTP bridge for transferring photos and videos directly over WebUSB on macOS, Linux, ChromeOS, and Android™."
   />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Crect x='10' y='5' width='12' height='22' rx='2.5' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Cpath d='M13 14l3-3 3 3M16 11v7M16 23h.01' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=3" />
 </head>
 <body>
   <div class="app-shell">
@@ -215,12 +215,12 @@
               </div>
               <h3 class="empty-title">Connect your Android device</h3>
               <p class="empty-desc">
-                Transfers run directly over USB inside your browser. Connect one or multiple Android phones to copy between Android and your computer — or directly between two phones.
+                Transfers run directly over USB inside your browser. Connect one or multiple Android phones to copy between Android and your computer — or directly between Android devices over USB-C / OTG.
               </p>
               <ol class="steps-list">
                 <li>
                   <span class="step-num">1</span>
-                  <span>Connect your Android phone to your computer with a data-capable USB cable and unlock the screen.</span>
+                  <span>Connect your Android phone with a data-capable USB cable (or USB-C / OTG cable from another Android device) and unlock the screen.</span>
                 </li>
                 <li>
                   <span class="step-num">2</span>
@@ -228,17 +228,17 @@
                 </li>
                 <li>
                   <span class="step-num">3</span>
-                  <span>Quit Preview, Photos, Image Capture, OpenMTP, or Android File Transfer before connecting.</span>
+                  <span>On macOS, quit Preview, Photos, Image Capture, OpenMTP, or Android File Transfer before connecting.</span>
                 </li>
               </ol>
               <div class="empty-actions">
                 <button id="btn-left-connect-empty" class="btn btn-primary" type="button">Connect Android</button>
                 <button id="btn-left-demo-start" class="btn" type="button">Try Without a Device</button>
-                <button id="btn-left-open-mac-alt" class="btn btn-ghost" type="button">Open Local Folder</button>
+                <button id="btn-left-open-local-alt" class="btn btn-ghost" type="button">Open Local Folder</button>
               </div>
             </div>
 
-            <div id="left-empty-mac" class="empty-inner hidden">
+            <div id="left-empty-local" class="empty-inner hidden">
               <div class="empty-icon">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
@@ -249,8 +249,8 @@
                 Pick a local folder on your computer to browse with thumbnails, filters, preview, and streaming transfers straight to disk.
               </p>
               <div class="empty-actions">
-                <button id="btn-left-pick-mac" class="btn btn-primary" type="button">Open Local Folder</button>
-                <button id="btn-left-connect-mac-alt" class="btn" type="button">Connect Android</button>
+                <button id="btn-left-pick-local" class="btn btn-primary" type="button">Open Local Folder</button>
+                <button id="btn-left-connect-local-alt" class="btn" type="button">Connect Android</button>
                 <button id="btn-left-send-files" class="btn" type="button">Send Files</button>
                 <button id="btn-left-send-folder" class="btn" type="button">Send Folder</button>
               </div>
@@ -419,11 +419,11 @@
               <div class="empty-actions">
                 <button id="btn-right-connect-empty" class="btn btn-primary" type="button">Connect Android</button>
                 <button id="btn-right-demo-start" class="btn" type="button">Try Demo Mode</button>
-                <button id="btn-right-open-mac-alt" class="btn btn-ghost" type="button">Open Local Folder</button>
+                <button id="btn-right-open-local-alt" class="btn btn-ghost" type="button">Open Local Folder</button>
               </div>
             </div>
 
-            <div id="right-empty-mac" class="empty-inner">
+            <div id="right-empty-local" class="empty-inner">
               <div class="empty-icon">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
@@ -434,8 +434,8 @@
                 Pick a local folder (with the same grid, thumbnails, filters, and preview UI) or connect a second Android phone for direct device-to-device copy.
               </p>
               <div class="empty-actions">
-                <button id="btn-right-pick-mac" class="btn btn-primary" type="button">Open Local Folder</button>
-                <button id="btn-right-connect-mac-alt" class="btn" type="button">Connect Android</button>
+                <button id="btn-right-pick-local" class="btn btn-primary" type="button">Open Local Folder</button>
+                <button id="btn-right-connect-local-alt" class="btn" type="button">Connect Android</button>
                 <button id="btn-right-send-files" class="btn" type="button">Send Files</button>
                 <button id="btn-right-send-folder" class="btn" type="button">Send Folder</button>
               </div>
@@ -530,8 +530,9 @@
         <div class="guide-section">
           <h3>Requirements</h3>
           <ul>
-            <li><strong>Supported browsers</strong>: Desktop Google Chrome, Microsoft Edge, or Opera (Safari and Firefox do not support WebUSB).</li>
-            <li><strong>Supported OS</strong>: macOS, Linux, and ChromeOS (Windows' built-in MTP driver claims the device, so WebUSB is blocked unless replaced with WinUSB).</li>
+            <li><strong>Supported browsers</strong>: Google Chrome (desktop and Android), Microsoft Edge, or Opera (Safari and Firefox do not support WebUSB).</li>
+            <li><strong>Supported OS</strong>: macOS, Linux, ChromeOS, and Android (via a USB-C / OTG cable to connect another Android device). On Windows, the built-in MTP driver claims the device, so WebUSB is blocked unless replaced with WinUSB.</li>
+            <li><strong>Android Chrome note</strong>: Chrome for Android does not support Local Folder browsing (File System Access API), so transfers use browser downloads and the <strong>Upload / Send Files</strong> picker.</li>
             <li><strong>Secure context</strong>: Must be opened over <code>https://</code> or <code>http://localhost</code>.</li>
           </ul>
         </div>
@@ -556,6 +557,7 @@
           <ul>
             <li>Use a data-capable USB cable, not a charge-only cable (USB 3.x cables are much faster for large videos).</li>
             <li>Unlock the phone, switch USB mode to &ldquo;No data transfer / Charging&rdquo;, then back to <strong>File Transfer (MTP)</strong>.</li>
+            <li>On Android-to-Android connections, make sure the phone running Chrome acts as the USB host and the target phone is set to <strong>File Transfer (MTP)</strong>.</li>
             <li>For older devices not matched by the default filter, you can list all USB devices below:</li>
           </ul>
           <div style="margin-top:8px;">
@@ -635,6 +637,6 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=3"></script>
 </body>
 </html>

@@ -576,7 +576,7 @@ svg {
   flex-shrink: 0;
 }
 
-.pane-source-icon.mac {
+.pane-source-icon.local {
   color: var(--text-secondary);
 }
 
@@ -1428,6 +1428,7 @@ svg {
   width: 100%;
   max-width: 560px;
   max-height: 88vh;
+  max-height: 88dvh;
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
@@ -1442,6 +1443,7 @@ svg {
 }
 
 .modal-header {
+  flex-shrink: 0;
   padding: 14px 18px;
   display: flex;
   align-items: center;
@@ -1456,6 +1458,8 @@ svg {
 }
 
 .modal-body {
+  flex: 1;
+  min-height: 0;
   padding: 16px 18px;
   overflow-y: auto;
   display: flex;
@@ -1464,6 +1468,7 @@ svg {
 }
 
 .modal-footer {
+  flex-shrink: 0;
   padding: 12px 18px;
   display: flex;
   align-items: center;

@@ -280,7 +280,6 @@ const els = {
   dockMiniFill: $("dock-mini-fill"),
   dockSpeedText: $("dock-speed-text"),
   btnStopQueue: $("btn-stop-queue"),
-  btnLegalNotice: $("btn-legal-notice"),
   btnToggleDock: $("btn-toggle-dock"),
   dockChevron: $("dock-chevron"),
   dockBody: $("dock-body"),
@@ -295,7 +294,6 @@ const els = {
   inputUploadFolder: $("input-upload-folder"),
 
   modalGuide: $("modal-guide"),
-  guideLegal: $("guide-legal"),
   btnCopyIoreg: $("btn-copy-ioreg"),
   btnConnectAll: $("btn-connect-all"),
   modalPreview: $("modal-preview"),
@@ -3222,13 +3220,6 @@ function bindEvents() {
     setTheme(isDark ? "light" : "dark");
   };
   els.btnGuide.onclick = () => openModal("modal-guide");
-  els.btnLegalNotice.onclick = (e) => {
-    e.stopPropagation();
-    openModal("modal-guide");
-    requestAnimationFrame(() => {
-      els.guideLegal?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    });
-  };
 
   document.querySelectorAll("[data-close-modal]").forEach((btn) => {
     btn.onclick = () => closeModal(btn.dataset.closeModal);

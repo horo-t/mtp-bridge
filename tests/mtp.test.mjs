@@ -648,6 +648,9 @@ test("index.html and README.md include MTP Bridge branding, disclaimer, and Goog
     assert.match(text, /without warranty of any kind/i, `${f} should include no-warranty disclaimer`);
     assert.match(text, /provide (any )?compensation/i, `${f} should disclaim liability and compensation`);
   }
+  const html = fs.readFileSync(path.join(ROOT_DIR, "index.html"), "utf8");
+  assert.match(html, /href="https:\/\/github\.com\/horo-t\/mtp-bridge"/, "index.html should link to GitHub repo");
+  assert.match(html, /rel="noopener noreferrer"/, "external GitHub links should set rel=noopener noreferrer");
 });
 
 /* --------------------------------------------------------------------------
